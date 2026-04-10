@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>90s Two-Way Pager Network</title>
+    
+    <!-- PeerJS for WebRTC Peer-to-Peer connection -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+    <style>
+        :root {
+            --lcd-bg: #809a7a;
+            --lcd-text: #112011;
+            --lcd-border: #0F2A0F;
+            --plastic-body: #1a1a1a;
+            --plastic-trim: #2a2a2a;
+            --btn-color: #333;
+            --btn-active: #555;
+            --accent: #ffae00;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            font-family: "Courier New", Courier, monospace;
+        }
+
+        body {
+            background: #111;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100dvh;
+            margin: 0;
+            overflow: hidden;
+            color: white;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 1000; text-align: center; padding: 20px;
+        }
+
+        .overlay h2 { color: #00ff00; }
+        .btn-power {
+            background: #00ff00; color: #000; border: none;
+            padding: 15px 30px; font-size: 1.2rem; font-weight: bold;
+            cursor: pointer; border-radius: 8px; margin-top: 20px;
+            box-shadow: 0 4px 10px rgba(0,255,0,0.3);
+        }
+        .btn-power:active { transform: scale(0.95); }
+
+        /* Two-Way Pager Device */
+        .device {
+            background: var(--plastic-body);
+            width: 96vw; max-width: 420px;
+            border-radius: 20px;
+            padding: 20px 15px;
+            box-shadow: inset -2px -2px 10px rgba(255,255,255,0.05), 5px 10px 30px rgba(0,0,0,0.9);
+            border: 2px solid #333;
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .device.active { display: flex; }
+
+        /* Screen Section */
+        .screen-bezel {
+            background: var(--plastic-trim);
+            padding: 15px;
+            border-radius: 12px;
+            border: 2px solid #000;
+        }
+
+        .lcd-screen {
+            background: var(--lcd-bg);
+            border: 4px solid var(--lcd-border);
+            border-radius: 4px;
+            height: 200px;
+            box-shadow: inset 2px 2px 8px rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            color: var(--lcd-text);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .lcd-top {
+            display: flex; justify-content: space-between;
+            padding: 4px 8px; background: rgba(0,0,0,0.1);
+            font-size: 12px; font-weight: bold; border-bottom: 2px solid var(--lcd-border);
+        }
+
+        .lcd-content {
+            padding: 10px; font-size: 16px; font-weight: bold;
+            flex: 1; display: flex; flex-direction: column;
+            line-height: 1.4;
+            word-wrap: break-word;
+        }
+
+        /* Control Panel */
+        .controls {
+            display: flex; justify-content: space-between;
+            align-items: center; background: #222;
+            padding: 10px; border-radius: 10px;
+            border: 1px solid #111;
+        }
+
+        .d-pad { display: flex; flex-direction: column; gap: 5px; }
+        .action-pad { display: flex; gap: 10px; }
+
+        .ctrl-btn {
+            background: var(--btn-color); color: white;
+            border: 2px solid #111; border-bottom: 4px solid #000;
+            border-radius: 6px; font-weight: bold;
+            cursor: pointer; padding: 10px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .ctrl-btn:active {
+            transform: translateY(2px); border-bottom: 2px solid #000;
+            background: var(--btn-active);
+        }
+        .ctrl-btn.nav { width: 50px; height: 35px; }
+        .ctrl-btn.sel { background: #2c5a2c; color: #aaffaa; width: 80px; }
+        .ctrl-btn.clr { background: #5a2c2c; color: #ffaaaa; width: 80px; }
+
+        /* Keyboard */
+        .keyboard {
+            display: flex; flex-direction: column; gap: 6px;
+            background: #1a1a1a; padding: 10px; border-radius: 10px;
+        }
+
+        .key-row { display: flex; justify-content: center; gap: 4px; }
+        .key {
+            flex: 1; max-width: 36px; height: 38px;
+            background: #2a2a2a; color: #ddd;
+            border: 1px solid #111; border-bottom: 3px solid #000;
+            border-radius: 4px; font-size: 14px; font-weight: bold;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+        }
+        .key:active { transform: translateY(2px); border-bottom: 1px solid #000; background: #444; }
+        .key.wide { max-width: 60px; font-size: 12px; }
+        .key.space { max-width: 150px; }
+
+        /* UI States */
+        .blink { animation: blinker 1s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0; } }
+        .hidden { display: none !important; }
+        
+        .cursor { display: inline-block; width: 8px; height: 16px; background: var(--lcd-text); margin-left: 2px; animation: blinker 1s infinite; }
+        
+        .book-item { padding: 2px 0; }
+        .book-item.selected { background: var(--lcd-text); color: var(--lcd-bg); }
+
+    </style>
+</head>
+<body>
+
+    <div id="overlay" class="overlay">
+        <h2>PAGER NETWORK</h2>
+        <p>Initialize Peer-to-Peer Subsystem</p>
+        <button class="btn-power" id="btn-power">POWER ON</button>
+    </div>
+
+    <div class="device" id="device">
+        <div class="screen-bezel">
+            <div class="lcd-screen" id="screen">
+                <div class="lcd-top">
+                    <span id="status-icon">SIG ▮▮▮</span>
+                    <span id="my-id-display">ID: -----</span>
+                </div>
+                <div class="lcd-content" id="lcd-main">
+                    <!-- Dynamic Content Injected Here -->
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="d-pad">
+                <button class="ctrl-btn nav" id="btn-up">▲</button>
+                <button class="ctrl-btn nav" id="btn-dn">▼</button>
+            </div>
+            <div class="action-pad">
+                <button class="ctrl-btn clr" id="btn-clr">CLR</button>
+                <button class="ctrl-btn sel" id="btn-sel">SEL</button>
+            </div>
+        </div>
+
+        <div class="keyboard">
+            <div class="key-row">
+                <div class="key">1</div><div class="key">2</div><div class="key">3</div><div class="key">4</div><div class="key">5</div><div class="key">6</div><div class="key">7</div><div class="key">8</div><div class="key">9</div><div class="key">0</div>
+            </div>
+            <div class="key-row">
+                <div class="key">Q</div><div class="key">W</div><div class="key">E</div><div class="key">R</div><div class="key">T</div><div class="key">Y</div><div class="key">U</div><div class="key">I</div><div class="key">O</div><div class="key">P</div>
+            </div>
+            <div class="key-row">
+                <div class="key">A</div><div class="key">S</div><div class="key">D</div><div class="key">F</div><div class="key">G</div><div class="key">H</div><div class="key">J</div><div class="key">K</div><div class="key">L</div>
+            </div>
+            <div class="key-row">
+                <div class="key wide">DEL</div>
+                <div class="key">Z</div><div class="key">X</div><div class="key">C</div><div class="key">V</div><div class="key">B</div><div class="key">N</div><div class="key">M</div>
+            </div>
+            <div class="key-row">
+                <div class="key space">SPACE</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- STATE & VARIABLES ---
+        let myId = null;
+        let peer = null;
+        let activeConn = null;
+        let audioCtx = null;
+        
+        let state = 'BOOT'; // BOOT, STANDBY, BOOK, CALLING, RINGING, CHAT
+        let inputBuffer = '';
+        let contacts = JSON.parse(localStorage.getItem('pager_contacts')) || [];
+        let bookIndex = 0;
+        
+        // Chat State
+        let canSend = true;
+        let chatHistory = [];
+        let incomingCallerInfo = null;
+        let activeChatName = "";
+
+        // --- DOM Elements ---
+        const lcdMain = document.getElementById('lcd-main');
+        const idDisplay = document.getElementById('my-id-display');
+        
+        // --- AUDIO ENGINE ---
+        function initAudio() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+            audioCtx.resume();
+        }
+
+        function playBeep(pattern) {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            pattern.forEach((p) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.type = "square"; osc.frequency.value = 1400;
+                gain.gain.setValueAtTime(0.5, now + p.time);
+                gain.gain.setValueAtTime(0, now + p.time + p.dur);
+                osc.start(now + p.time); osc.stop(now + p.time + p.dur);
+            });
+            if (navigator.vibrate) navigator.vibrate(pattern.map(p => p.dur * 1000));
+        }
+
+        const audioSfx = {
+            key: [{time: 0, dur: 0.03}],
+            error: [{time: 0, dur: 0.2}],
+            save: [{time: 0, dur: 0.05}, {time: 0.1, dur: 0.1}],
+            ring: [{time: 0, dur: 0.1}, {time: 0.2, dur: 0.1}, {time: 0.4, dur: 0.1}, {time: 0.6, dur: 0.1}],
+            msg: [{time: 0, dur: 0.1}, {time: 0.15, dur: 0.15}]
+        };
+
+        let ringInterval = null;
+        function startRinging() {
+            if(ringInterval) return;
+            playBeep(audioSfx.ring);
+            ringInterval = setInterval(() => playBeep(audioSfx.ring), 1500);
+        }
+        function stopRinging() {
+            clearInterval(ringInterval);
+            ringInterval = null;
+        }
+
+        // --- UTILS ---
+        function getContactName(id) {
+            const c = contacts.find(c => c.id === id);
+            return c ? c.name : id;
+        }
+
+        function saveContact(id, name) {
+            contacts = contacts.filter(c => c.id !== id); // Remove duplicate
+            contacts.push({id, name});
+            localStorage.setItem('pager_contacts', JSON.stringify(contacts));
+        }
+
+        // --- RENDER LCD ---
+        function updateScreen(tempMessage = null) {
+            if (tempMessage) {
+                lcdMain.innerHTML = `<div style="text-align:center; margin-top:30px;" class="blink">${tempMessage}</div>`;
+                setTimeout(() => updateScreen(), 1500);
+                return;
+            }
+
+            let html = '';
+            switch(state) {
+                case 'STANDBY':
+                    html = `<div style="font-size:12px; margin-bottom:10px; color:#334d33;">CMD: 'BOOK' or 'SAVE [ID] [NAME]'<br>DIAL: Type 5-digit ID</div>`;
+                    html += `<div>> ${inputBuffer}<span class="cursor"></span></div>`;
+                    break;
+
+                case 'BOOK':
+                    if (contacts.length === 0) {
+                        html = `<div style="text-align:center; margin-top:20px;">ADDRESS BOOK EMPTY</div>`;
+                    } else {
+                        html = `<div style="font-size:12px; margin-bottom:5px;">ADDRESS BOOK (${contacts.length})</div>`;
+                        // Show window of 3 contacts around the selected index
+                        let start = Math.max(0, Math.min(bookIndex - 1, contacts.length - 3));
+                        let end = Math.min(contacts.length, start + 3);
+                        for(let i=start; i<end; i++) {
+                            const c = contacts[i];
+                            const cls = (i === bookIndex) ? 'book-item selected' : 'book-item';
+                            html += `<div class="${cls}">${i === bookIndex ? '▶' : '&nbsp;'} ${c.name} (${c.id})</div>`;
+                        }
+                    }
+                    break;
+
+                case 'CALLING':
+                    html = `<div style="text-align:center; margin-top:30px;" class="blink">CALLING ${activeChatName}...</div>`;
+                    break;
+
+                case 'RINGING':
+                    html = `<div style="text-align:center; margin-top:10px;" class="blink">INCOMING REQUEST</div>`;
+                    html += `<div style="text-align:center; font-size:20px; margin:10px 0;">${incomingCallerInfo}</div>`;
+                    html += `<div style="text-align:center; font-size:12px;">[SEL] ACCEPT   [CLR] REJECT</div>`;
+                    break;
+
+                case 'CHAT':
+                    html = `<div style="font-size:12px; margin-bottom:5px; border-bottom:1px solid var(--lcd-border);">LINKED TO: ${activeChatName}</div>`;
+                    
+                    // Show last message
+                    if (chatHistory.length > 0) {
+                        html += `<div style="margin-bottom:10px;">${chatHistory[chatHistory.length-1]}</div>`;
+                    }
+                    
+                    // Ping-pong lock UI
+                    if (!canSend) {
+                        html += `<div class="blink" style="margin-top:auto; font-size:12px;">WAITING FOR ACK/REPLY...</div>`;
+                    } else {
+                        html += `<div style="margin-top:auto;">> ${inputBuffer}<span class="cursor"></span></div>`;
+                    }
+                    break;
+            }
+            lcdMain.innerHTML = html;
+        }
+
+        // --- CORE LOGIC ---
+        function powerOn() {
+            document.getElementById('overlay').classList.add('hidden');
+            document.getElementById('device').classList.add('active');
+            initAudio();
+            
+            myId = Math.floor(10000 + Math.random() * 90000).toString();
+            idDisplay.innerText = `ID: ${myId}`;
+            
+            peer = new Peer('retro2way-' + myId);
+            
+            peer.on('open', () => {
+                state = 'STANDBY';
+                updateScreen("NETWORK CONNECTED");
+            });
+
+            peer.on('connection', (conn) => {
+                // Incoming connection
+                incomingCallerInfo = conn.metadata ? conn.metadata.callerName : conn.peer.replace('retro2way-', '');
+                
+                // If they are in our book, replace with saved name
+                const rawId = conn.peer.replace('retro2way-', '');
+                const savedName = getContactName(rawId);
+                if(savedName !== rawId) incomingCallerInfo = savedName;
+
+                state = 'RINGING';
+                activeConn = conn;
+                startRinging();
+                updateScreen();
+
+                setupConnectionListeners(conn);
+            });
+        }
+
+        function setupConnectionListeners(conn) {
+            conn.on('data', (data) => {
+                if (data.type === 'accept') {
+                    state = 'CHAT';
+                    canSend = true; // Both can send initially upon connect
+                    chatHistory = [];
+                    updateScreen("CONNECTION ACCEPTED");
+                } 
+                else if (data.type === 'reject') {
+                    handleDisconnect("CALL REJECTED");
+                }
+                else if (data.type === 'msg') {
+                    playBeep(audioSfx.msg);
+                    chatHistory.push(`${activeChatName}: ${data.text}`);
+                    canSend = true; // Unlock our keyboard since they replied
+                    updateScreen();
+                }
+            });
+
+            conn.on('close', () => handleDisconnect("PEER DISCONNECTED"));
+            conn.on('error', () => handleDisconnect("CONNECTION ERROR"));
+        }
+
+        function handleDisconnect(msg) {
+            stopRinging();
+            if(activeConn) {
+                activeConn.close();
+                activeConn = null;
+            }
+            state = 'STANDBY';
+            inputBuffer = '';
+            updateScreen(msg);
+        }
+
+        function initiateCall(targetId) {
+            if(targetId === myId) {
+                updateScreen("CANNOT CALL SELF");
+                inputBuffer = '';
+                return;
+            }
+            state = 'CALLING';
+            activeChatName = getContactName(targetId);
+            updateScreen();
+
+            // Send my name if I have it configured (for now, sending ID, receiver maps it)
+            activeConn = peer.connect('retro2way-' + targetId, { 
+                reliable: true,
+                metadata: { callerName: myId } 
+            });
+
+            setupConnectionListeners(activeConn);
+            
+            // Timeout if not found
+            setTimeout(() => {
+                if (state === 'CALLING') handleDisconnect("NO ANSWER");
+            }, 15000);
+        }
+
+        // --- HARDWARE BUTTON LOGIC ---
+        function handleUp() {
+            playBeep(audioSfx.key);
+            if (state === 'BOOK' && bookIndex > 0) {
+                bookIndex--;
+                updateScreen();
+            }
+        }
+
+        function handleDn() {
+            playBeep(audioSfx.key);
+            if (state === 'BOOK' && bookIndex < contacts.length - 1) {
+                bookIndex++;
+                updateScreen();
+            }
+        }
+
+        function handleClr() {
+            playBeep(audioSfx.key);
+            if (state === 'RINGING') {
+                stopRinging();
+                if(activeConn) activeConn.send({ type: 'reject' });
+                handleDisconnect("CALL REJECTED");
+            } 
+            else if (state === 'CHAT' || state === 'CALLING') {
+                handleDisconnect("CALL ENDED");
+            }
+            else if (state === 'BOOK') {
+                state = 'STANDBY';
+                inputBuffer = '';
+                updateScreen();
+            }
+            else if (state === 'STANDBY') {
+                inputBuffer = '';
+                updateScreen();
+            }
+        }
+
+        function handleSel() {
+            if (state === 'STANDBY') {
+                inputBuffer = inputBuffer.trim();
+                
+                // Parse SAVE command
+                const saveMatch = inputBuffer.match(/^SAVE\s+(\d{5})\s+(.+)$/i);
+                if (saveMatch) {
+                    saveContact(saveMatch[1], saveMatch[2].toUpperCase());
+                    playBeep(audioSfx.save);
+                    inputBuffer = '';
+                    updateScreen("CONTACT SAVED");
+                    return;
+                }
+                
+                // Parse BOOK command
+                if (inputBuffer.toUpperCase() === 'BOOK') {
+                    playBeep(audioSfx.key);
+                    state = 'BOOK';
+                    bookIndex = 0;
+                    inputBuffer = '';
+                    updateScreen();
+                    return;
+                }
+
+                // Parse 5-digit Call command
+                if (/^\d{5}$/.test(inputBuffer)) {
+                    playBeep(audioSfx.key);
+                    initiateCall(inputBuffer);
+                    inputBuffer = '';
+                    return;
+                }
+
+                playBeep(audioSfx.error);
+                updateScreen("INVALID COMMAND");
+                inputBuffer = '';
+            } 
+            else if (state === 'BOOK') {
+                if (contacts.length > 0) {
+                    playBeep(audioSfx.key);
+                    initiateCall(contacts[bookIndex].id);
+                }
+            }
+            else if (state === 'RINGING') {
+                stopRinging();
+                playBeep(audioSfx.key);
+                activeChatName = incomingCallerInfo;
+                state = 'CHAT';
+                canSend = true;
+                chatHistory = [];
+                activeConn.send({ type: 'accept' });
+                updateScreen("CONNECTION ESTABLISHED");
+            }
+            else if (state === 'CHAT') {
+                if (!canSend) {
+                    playBeep(audioSfx.error); // Locked, cannot send!
+                    return; 
+                }
+                if (inputBuffer.trim() === '') return;
+                
+                playBeep(audioSfx.key);
+                activeConn.send({ type: 'msg', text: inputBuffer });
+                chatHistory.push(`ME: ${inputBuffer}`);
+                canSend = false; // Lock out until reply!
+                inputBuffer = '';
+                updateScreen();
+            }
+        }
+
+        function handleType(char) {
+            if (state !== 'STANDBY' && state !== 'CHAT') return;
+            if (state === 'CHAT' && !canSend) return; // Locked out!
+
+            playBeep(audioSfx.key);
+            if (char === 'DEL') {
+                inputBuffer = inputBuffer.slice(0, -1);
+            } else if (char === 'SPACE') {
+                inputBuffer += ' ';
+            } else {
+                if (inputBuffer.length < 30) inputBuffer += char;
+            }
+            updateScreen();
+        }
+
+        // --- EVENT LISTENERS ---
+        document.getElementById('btn-power').addEventListener('click', powerOn);
+        
+        document.getElementById('btn-up').addEventListener('click', handleUp);
+        document.getElementById('btn-dn').addEventListener('click', handleDn);
+        document.getElementById('btn-clr').addEventListener('click', handleClr);
+        document.getElementById('btn-sel').addEventListener('click', handleSel);
+
+        // Virtual Keyboard
+        document.querySelectorAll('.key').forEach(btn => {
+            btn.addEventListener('click', (e) => handleType(e.target.innerText));
+        });
+
+        // Physical Keyboard Support
+        document.addEventListener('keydown', (e) => {
+            if (state === 'BOOT') return;
+            
+            const key = e.key.toUpperCase();
+            
+            if (e.key === 'ArrowUp') { handleUp(); e.preventDefault(); }
+            else if (e.key === 'ArrowDown') { handleDn(); e.preventDefault(); }
+            else if (e.key === 'Enter') { handleSel(); e.preventDefault(); }
+            else if (e.key === 'Escape') { handleClr(); e.preventDefault(); }
+            else if (e.key === 'Backspace' || e.key === 'Delete') { handleType('DEL'); e.preventDefault(); }
+            else if (e.key === ' ') { handleType('SPACE'); e.preventDefault(); }
+            else if (/^[A-Z0-9]$/.test(key)) { handleType(key); }
+        });
+
+    </script>
+</body>
+</html>
