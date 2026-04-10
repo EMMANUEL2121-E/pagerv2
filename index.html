@@ -10,14 +10,19 @@
 
     <style>
         :root {
-            --lcd-bg: #809a7a;
-            --lcd-text: #112011;
+            /* Classic 90s yellowish-green LCD */
+            --lcd-bg: #8ba870;
+            --lcd-text: #1a2613;
             --lcd-border: #0F2A0F;
-            --plastic-body: #1a1a1a;
-            --plastic-trim: #2a2a2a;
-            --btn-color: #333;
-            --btn-active: #555;
-            --accent: #ffae00;
+            
+            /* Bulky Plastic Colors */
+            --plastic-body: linear-gradient(145deg, #3a3f44, #1f2326);
+            --plastic-trim: #111417;
+            
+            /* Rubbery Keys */
+            --key-color: linear-gradient(180deg, #5c6268, #3b4045);
+            --key-border: #1a1d20;
+            --key-highlight: rgba(255, 255, 255, 0.1);
         }
 
         * {
@@ -30,6 +35,7 @@
 
         body {
             background: #111;
+            background-image: radial-gradient(circle at 50% 50%, #2a2a2a 0%, #000 100%);
             display: flex;
             justify-content: center;
             align-items: center;
@@ -48,116 +54,188 @@
             z-index: 1000; text-align: center; padding: 20px;
         }
 
-        .overlay h2 { color: #00ff00; }
+        .overlay h2 { color: #00ff00; letter-spacing: 2px; }
         .btn-power {
             background: #00ff00; color: #000; border: none;
             padding: 15px 30px; font-size: 1.2rem; font-weight: bold;
             cursor: pointer; border-radius: 8px; margin-top: 20px;
             box-shadow: 0 4px 10px rgba(0,255,0,0.3);
+            text-transform: uppercase;
         }
         .btn-power:active { transform: scale(0.95); }
 
-        /* Two-Way Pager Device */
+        /* Two-Way Pager Device Shell */
         .device {
             background: var(--plastic-body);
-            width: 96vw; max-width: 420px;
-            border-radius: 20px;
-            padding: 20px 15px;
-            box-shadow: inset -2px -2px 10px rgba(255,255,255,0.05), 5px 10px 30px rgba(0,0,0,0.9);
-            border: 2px solid #333;
+            width: 96vw; max-width: 440px;
+            border-radius: 30px 30px 40px 40px;
+            padding: 25px 20px;
+            box-shadow: 
+                inset 2px 2px 5px rgba(255,255,255,0.1), 
+                inset -5px -5px 15px rgba(0,0,0,0.8),
+                10px 20px 40px rgba(0,0,0,0.9);
+            border: 1px solid #4a5055;
             display: none;
             flex-direction: column;
             gap: 15px;
+            position: relative;
         }
         .device.active { display: flex; }
 
-        /* Screen Section */
+        /* Speaker Grille */
+        .speaker-grille {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: -5px;
+        }
+        .grille-hole {
+            width: 18px; height: 6px;
+            background: #0a0a0a;
+            border-radius: 10px;
+            box-shadow: inset 1px 1px 3px rgba(0,0,0,0.8), 0 1px 1px rgba(255,255,255,0.1);
+        }
+
+        /* Branding */
+        .brand-text {
+            text-align: center;
+            font-family: 'Arial Black', sans-serif;
+            font-size: 12px;
+            font-style: italic;
+            color: #77838c;
+            letter-spacing: 2px;
+            text-shadow: -1px -1px 1px #000, 1px 1px 1px rgba(255,255,255,0.1);
+            margin-bottom: 5px;
+        }
+
+        /* Screen Bezel */
         .screen-bezel {
             background: var(--plastic-trim);
-            padding: 15px;
-            border-radius: 12px;
+            padding: 15px 18px 20px 18px;
+            border-radius: 16px;
+            box-shadow: inset 0 5px 15px rgba(0,0,0,0.9), 0 2px 1px rgba(255,255,255,0.05);
             border: 2px solid #000;
         }
 
+        /* LCD Display */
         .lcd-screen {
             background: var(--lcd-bg);
-            border: 4px solid var(--lcd-border);
+            border: 3px solid #000;
             border-radius: 4px;
-            height: 200px;
-            box-shadow: inset 2px 2px 8px rgba(0,0,0,0.4);
+            height: 190px;
+            box-shadow: inset 2px 3px 10px rgba(0,0,0,0.5);
             display: flex;
             flex-direction: column;
             color: var(--lcd-text);
             overflow: hidden;
             position: relative;
+            text-shadow: 1px 1px 0px rgba(120, 150, 100, 0.5); /* pixel bleed effect */
+        }
+
+        /* LCD Scanlines / Matrix Effect */
+        .lcd-screen::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 0, 0, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 0, 0, 0.05) 1px, transparent 1px);
+            background-size: 3px 3px;
+            pointer-events: none;
+            z-index: 10;
         }
 
         .lcd-top {
             display: flex; justify-content: space-between;
             padding: 4px 8px; background: rgba(0,0,0,0.1);
-            font-size: 12px; font-weight: bold; border-bottom: 2px solid var(--lcd-border);
+            font-size: 13px; font-weight: bold; border-bottom: 2px solid rgba(0,0,0,0.3);
+            z-index: 11; position: relative;
         }
 
         .lcd-content {
-            padding: 10px; font-size: 16px; font-weight: bold;
+            padding: 10px; font-size: 15px; font-weight: bold;
             flex: 1; display: flex; flex-direction: column;
             line-height: 1.4;
             word-wrap: break-word;
+            z-index: 11; position: relative;
         }
 
-        /* Control Panel */
+        /* Keyboard & Controls */
+        .keyboard-area {
+            background: #111417;
+            padding: 15px 10px;
+            border-radius: 12px;
+            border: 1px solid #000;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.5), 0 1px 1px rgba(255,255,255,0.1);
+        }
+
         .controls {
             display: flex; justify-content: space-between;
-            align-items: center; background: #222;
-            padding: 10px; border-radius: 10px;
-            border: 1px solid #111;
+            align-items: center;
+            margin-bottom: 12px;
+            padding: 0 5px;
         }
 
-        .d-pad { display: flex; flex-direction: column; gap: 5px; }
+        .d-pad { display: flex; gap: 8px; }
         .action-pad { display: flex; gap: 10px; }
 
-        .ctrl-btn {
-            background: var(--btn-color); color: white;
-            border: 2px solid #111; border-bottom: 4px solid #000;
-            border-radius: 6px; font-weight: bold;
-            cursor: pointer; padding: 10px;
-            display: flex; align-items: center; justify-content: center;
-        }
-        .ctrl-btn:active {
-            transform: translateY(2px); border-bottom: 2px solid #000;
-            background: var(--btn-active);
-        }
-        .ctrl-btn.nav { width: 50px; height: 35px; }
-        .ctrl-btn.sel { background: #2c5a2c; color: #aaffaa; width: 80px; }
-        .ctrl-btn.clr { background: #5a2c2c; color: #ffaaaa; width: 80px; }
-
-        /* Keyboard */
-        .keyboard {
-            display: flex; flex-direction: column; gap: 6px;
-            background: #1a1a1a; padding: 10px; border-radius: 10px;
-        }
-
-        .key-row { display: flex; justify-content: center; gap: 4px; }
+        /* Rubbery Keys */
         .key {
-            flex: 1; max-width: 36px; height: 38px;
-            background: #2a2a2a; color: #ddd;
-            border: 1px solid #111; border-bottom: 3px solid #000;
-            border-radius: 4px; font-size: 14px; font-weight: bold;
+            background: var(--key-color);
+            color: #e0e0e0;
+            border: 1px solid var(--key-border);
+            border-radius: 15px; /* Pill shape */
+            font-size: 13px; font-weight: bold;
             display: flex; align-items: center; justify-content: center;
             cursor: pointer;
+            box-shadow: 
+                inset 0 1px 2px var(--key-highlight), 
+                0 4px 0 #111, 
+                0 5px 3px rgba(0,0,0,0.5);
+            transition: transform 0.05s, box-shadow 0.05s;
+            position: relative;
+            text-shadow: 0 -1px 0 rgba(0,0,0,0.8);
         }
-        .key:active { transform: translateY(2px); border-bottom: 1px solid #000; background: #444; }
-        .key.wide { max-width: 60px; font-size: 12px; }
-        .key.space { max-width: 150px; }
+
+        .key:active { 
+            transform: translateY(4px); 
+            box-shadow: 
+                inset 0 1px 2px rgba(0,0,0,0.5), 
+                0 0 0 #111, 
+                0 1px 1px rgba(0,0,0,0.5);
+            background: linear-gradient(180deg, #4b5055, #2a2e33);
+        }
+
+        .ctrl-btn { width: 45px; height: 35px; border-radius: 20px; }
+        .ctrl-btn.sel { background: linear-gradient(180deg, #2b7a2b, #1b4a1b); color: #fff; width: 60px; }
+        .ctrl-btn.sel:active { background: #1b4a1b; }
+        .ctrl-btn.clr { background: linear-gradient(180deg, #a63232, #6b1b1b); color: #fff; width: 60px; }
+        .ctrl-btn.clr:active { background: #6b1b1b; }
+
+        /* QWERTY Layout */
+        .keyboard {
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .key-row { display: flex; justify-content: center; gap: 6px; }
+        
+        /* Stagger rows for realism */
+        .row-2 { padding-left: 10px; }
+        .row-3 { padding-left: 20px; }
+        
+        .char-key {
+            flex: 1; max-width: 32px; height: 26px;
+        }
+        .key.wide { max-width: 55px; font-size: 11px; border-radius: 10px;}
+        .key.space { max-width: 140px; height: 22px; border-radius: 12px; margin-top: 2px;}
 
         /* UI States */
         .blink { animation: blinker 1s linear infinite; }
         @keyframes blinker { 50% { opacity: 0; } }
         .hidden { display: none !important; }
         
-        .cursor { display: inline-block; width: 8px; height: 16px; background: var(--lcd-text); margin-left: 2px; animation: blinker 1s infinite; }
+        .cursor { display: inline-block; width: 8px; height: 14px; background: var(--lcd-text); margin-left: 2px; animation: blinker 1s infinite; vertical-align: middle; }
         
-        .book-item { padding: 2px 0; }
+        .book-item { padding: 3px 5px; border-radius: 3px; }
         .book-item.selected { background: var(--lcd-text); color: var(--lcd-bg); }
 
     </style>
@@ -171,6 +249,14 @@
     </div>
 
     <div class="device" id="device">
+        <!-- Hardware Details -->
+        <div class="speaker-grille">
+            <div class="grille-hole"></div>
+            <div class="grille-hole"></div>
+            <div class="grille-hole"></div>
+        </div>
+        <div class="brand-text">NEXUS-2000 INTERACTIVE</div>
+
         <div class="screen-bezel">
             <div class="lcd-screen" id="screen">
                 <div class="lcd-top">
@@ -183,33 +269,35 @@
             </div>
         </div>
 
-        <div class="controls">
-            <div class="d-pad">
-                <button class="ctrl-btn nav" id="btn-up">▲</button>
-                <button class="ctrl-btn nav" id="btn-dn">▼</button>
+        <div class="keyboard-area">
+            <div class="controls">
+                <div class="d-pad">
+                    <button class="key ctrl-btn" id="btn-up">▲</button>
+                    <button class="key ctrl-btn" id="btn-dn">▼</button>
+                </div>
+                <div class="action-pad">
+                    <button class="key ctrl-btn clr" id="btn-clr">CLR</button>
+                    <button class="key ctrl-btn sel" id="btn-sel">SEL</button>
+                </div>
             </div>
-            <div class="action-pad">
-                <button class="ctrl-btn clr" id="btn-clr">CLR</button>
-                <button class="ctrl-btn sel" id="btn-sel">SEL</button>
-            </div>
-        </div>
 
-        <div class="keyboard">
-            <div class="key-row">
-                <div class="key">1</div><div class="key">2</div><div class="key">3</div><div class="key">4</div><div class="key">5</div><div class="key">6</div><div class="key">7</div><div class="key">8</div><div class="key">9</div><div class="key">0</div>
-            </div>
-            <div class="key-row">
-                <div class="key">Q</div><div class="key">W</div><div class="key">E</div><div class="key">R</div><div class="key">T</div><div class="key">Y</div><div class="key">U</div><div class="key">I</div><div class="key">O</div><div class="key">P</div>
-            </div>
-            <div class="key-row">
-                <div class="key">A</div><div class="key">S</div><div class="key">D</div><div class="key">F</div><div class="key">G</div><div class="key">H</div><div class="key">J</div><div class="key">K</div><div class="key">L</div>
-            </div>
-            <div class="key-row">
-                <div class="key wide">DEL</div>
-                <div class="key">Z</div><div class="key">X</div><div class="key">C</div><div class="key">V</div><div class="key">B</div><div class="key">N</div><div class="key">M</div>
-            </div>
-            <div class="key-row">
-                <div class="key space">SPACE</div>
+            <div class="keyboard">
+                <div class="key-row row-1">
+                    <div class="key char-key">1</div><div class="key char-key">2</div><div class="key char-key">3</div><div class="key char-key">4</div><div class="key char-key">5</div><div class="key char-key">6</div><div class="key char-key">7</div><div class="key char-key">8</div><div class="key char-key">9</div><div class="key char-key">0</div>
+                </div>
+                <div class="key-row row-2">
+                    <div class="key char-key">Q</div><div class="key char-key">W</div><div class="key char-key">E</div><div class="key char-key">R</div><div class="key char-key">T</div><div class="key char-key">Y</div><div class="key char-key">U</div><div class="key char-key">I</div><div class="key char-key">O</div><div class="key char-key">P</div>
+                </div>
+                <div class="key-row row-3">
+                    <div class="key char-key">A</div><div class="key char-key">S</div><div class="key char-key">D</div><div class="key char-key">F</div><div class="key char-key">G</div><div class="key char-key">H</div><div class="key char-key">J</div><div class="key char-key">K</div><div class="key char-key">L</div>
+                </div>
+                <div class="key-row row-4">
+                    <div class="key wide">DEL</div>
+                    <div class="key char-key">Z</div><div class="key char-key">X</div><div class="key char-key">C</div><div class="key char-key">V</div><div class="key char-key">B</div><div class="key char-key">N</div><div class="key char-key">M</div>
+                </div>
+                <div class="key-row">
+                    <div class="key space">SPACE</div>
+                </div>
             </div>
         </div>
     </div>
@@ -251,18 +339,19 @@
                 const gain = audioCtx.createGain();
                 osc.connect(gain); gain.connect(audioCtx.destination);
                 osc.type = "square"; osc.frequency.value = 1400;
-                gain.gain.setValueAtTime(0.5, now + p.time);
+                gain.gain.setValueAtTime(0.3, now + p.time);
                 gain.gain.setValueAtTime(0, now + p.time + p.dur);
                 osc.start(now + p.time); osc.stop(now + p.time + p.dur);
             });
             if (navigator.vibrate) navigator.vibrate(pattern.map(p => p.dur * 1000));
         }
 
+        // Toned down sound effects for better feel
         const audioSfx = {
-            key: [{time: 0, dur: 0.03}],
-            error: [{time: 0, dur: 0.2}],
-            save: [{time: 0, dur: 0.05}, {time: 0.1, dur: 0.1}],
-            ring: [{time: 0, dur: 0.1}, {time: 0.2, dur: 0.1}, {time: 0.4, dur: 0.1}, {time: 0.6, dur: 0.1}],
+            key: [{time: 0, dur: 0.02}],
+            error: [{time: 0, dur: 0.15}],
+            save: [{time: 0, dur: 0.05}, {time: 0.1, dur: 0.05}],
+            ring: [{time: 0, dur: 0.08}, {time: 0.15, dur: 0.08}, {time: 0.3, dur: 0.08}, {time: 0.45, dur: 0.08}],
             msg: [{time: 0, dur: 0.1}, {time: 0.15, dur: 0.15}]
         };
 
@@ -284,7 +373,7 @@
         }
 
         function saveContact(id, name) {
-            contacts = contacts.filter(c => c.id !== id); // Remove duplicate
+            contacts = contacts.filter(c => c.id !== id);
             contacts.push({id, name});
             localStorage.setItem('pager_contacts', JSON.stringify(contacts));
         }
@@ -300,7 +389,7 @@
             let html = '';
             switch(state) {
                 case 'STANDBY':
-                    html = `<div style="font-size:12px; margin-bottom:10px; color:#334d33;">CMD: 'BOOK' or 'SAVE [ID] [NAME]'<br>DIAL: Type 5-digit ID</div>`;
+                    html = `<div style="font-size:12px; margin-bottom:10px; border-bottom:1px solid rgba(0,0,0,0.2); padding-bottom:5px;">CMD: 'BOOK' or 'SAVE [ID] [NAME]'<br>DIAL: Type 5-digit ID</div>`;
                     html += `<div>> ${inputBuffer}<span class="cursor"></span></div>`;
                     break;
 
@@ -308,8 +397,7 @@
                     if (contacts.length === 0) {
                         html = `<div style="text-align:center; margin-top:20px;">ADDRESS BOOK EMPTY</div>`;
                     } else {
-                        html = `<div style="font-size:12px; margin-bottom:5px;">ADDRESS BOOK (${contacts.length})</div>`;
-                        // Show window of 3 contacts around the selected index
+                        html = `<div style="font-size:12px; margin-bottom:5px; border-bottom:1px solid rgba(0,0,0,0.2);">ADDRESS BOOK (${contacts.length})</div>`;
                         let start = Math.max(0, Math.min(bookIndex - 1, contacts.length - 3));
                         let end = Math.min(contacts.length, start + 3);
                         for(let i=start; i<end; i++) {
@@ -325,20 +413,18 @@
                     break;
 
                 case 'RINGING':
-                    html = `<div style="text-align:center; margin-top:10px;" class="blink">INCOMING REQUEST</div>`;
+                    html = `<div style="text-align:center; margin-top:10px;" class="blink">INCOMING PAGE</div>`;
                     html += `<div style="text-align:center; font-size:20px; margin:10px 0;">${incomingCallerInfo}</div>`;
                     html += `<div style="text-align:center; font-size:12px;">[SEL] ACCEPT   [CLR] REJECT</div>`;
                     break;
 
                 case 'CHAT':
-                    html = `<div style="font-size:12px; margin-bottom:5px; border-bottom:1px solid var(--lcd-border);">LINKED TO: ${activeChatName}</div>`;
+                    html = `<div style="font-size:12px; margin-bottom:5px; border-bottom:1px solid rgba(0,0,0,0.2);">LINKED TO: ${activeChatName}</div>`;
                     
-                    // Show last message
                     if (chatHistory.length > 0) {
                         html += `<div style="margin-bottom:10px;">${chatHistory[chatHistory.length-1]}</div>`;
                     }
                     
-                    // Ping-pong lock UI
                     if (!canSend) {
                         html += `<div class="blink" style="margin-top:auto; font-size:12px;">WAITING FOR ACK/REPLY...</div>`;
                     } else {
@@ -366,10 +452,8 @@
             });
 
             peer.on('connection', (conn) => {
-                // Incoming connection
                 incomingCallerInfo = conn.metadata ? conn.metadata.callerName : conn.peer.replace('retro2way-', '');
                 
-                // If they are in our book, replace with saved name
                 const rawId = conn.peer.replace('retro2way-', '');
                 const savedName = getContactName(rawId);
                 if(savedName !== rawId) incomingCallerInfo = savedName;
@@ -387,7 +471,7 @@
             conn.on('data', (data) => {
                 if (data.type === 'accept') {
                     state = 'CHAT';
-                    canSend = true; // Both can send initially upon connect
+                    canSend = true; 
                     chatHistory = [];
                     updateScreen("CONNECTION ACCEPTED");
                 } 
@@ -397,7 +481,7 @@
                 else if (data.type === 'msg') {
                     playBeep(audioSfx.msg);
                     chatHistory.push(`${activeChatName}: ${data.text}`);
-                    canSend = true; // Unlock our keyboard since they replied
+                    canSend = true; 
                     updateScreen();
                 }
             });
@@ -427,7 +511,6 @@
             activeChatName = getContactName(targetId);
             updateScreen();
 
-            // Send my name if I have it configured (for now, sending ID, receiver maps it)
             activeConn = peer.connect('retro2way-' + targetId, { 
                 reliable: true,
                 metadata: { callerName: myId } 
@@ -435,7 +518,6 @@
 
             setupConnectionListeners(activeConn);
             
-            // Timeout if not found
             setTimeout(() => {
                 if (state === 'CALLING') handleDisconnect("NO ANSWER");
             }, 15000);
@@ -483,7 +565,6 @@
             if (state === 'STANDBY') {
                 inputBuffer = inputBuffer.trim();
                 
-                // Parse SAVE command
                 const saveMatch = inputBuffer.match(/^SAVE\s+(\d{5})\s+(.+)$/i);
                 if (saveMatch) {
                     saveContact(saveMatch[1], saveMatch[2].toUpperCase());
@@ -493,7 +574,6 @@
                     return;
                 }
                 
-                // Parse BOOK command
                 if (inputBuffer.toUpperCase() === 'BOOK') {
                     playBeep(audioSfx.key);
                     state = 'BOOK';
@@ -503,7 +583,6 @@
                     return;
                 }
 
-                // Parse 5-digit Call command
                 if (/^\d{5}$/.test(inputBuffer)) {
                     playBeep(audioSfx.key);
                     initiateCall(inputBuffer);
@@ -533,7 +612,7 @@
             }
             else if (state === 'CHAT') {
                 if (!canSend) {
-                    playBeep(audioSfx.error); // Locked, cannot send!
+                    playBeep(audioSfx.error); 
                     return; 
                 }
                 if (inputBuffer.trim() === '') return;
@@ -541,7 +620,7 @@
                 playBeep(audioSfx.key);
                 activeConn.send({ type: 'msg', text: inputBuffer });
                 chatHistory.push(`ME: ${inputBuffer}`);
-                canSend = false; // Lock out until reply!
+                canSend = false; 
                 inputBuffer = '';
                 updateScreen();
             }
@@ -549,7 +628,7 @@
 
         function handleType(char) {
             if (state !== 'STANDBY' && state !== 'CHAT') return;
-            if (state === 'CHAT' && !canSend) return; // Locked out!
+            if (state === 'CHAT' && !canSend) return; 
 
             playBeep(audioSfx.key);
             if (char === 'DEL') {
@@ -570,12 +649,12 @@
         document.getElementById('btn-clr').addEventListener('click', handleClr);
         document.getElementById('btn-sel').addEventListener('click', handleSel);
 
-        // Virtual Keyboard
         document.querySelectorAll('.key').forEach(btn => {
-            btn.addEventListener('click', (e) => handleType(e.target.innerText));
+            if(!btn.id.startsWith('btn-')) { // Skip the d-pad/action buttons we already bound
+                btn.addEventListener('click', (e) => handleType(e.target.innerText));
+            }
         });
 
-        // Physical Keyboard Support
         document.addEventListener('keydown', (e) => {
             if (state === 'BOOT') return;
             
